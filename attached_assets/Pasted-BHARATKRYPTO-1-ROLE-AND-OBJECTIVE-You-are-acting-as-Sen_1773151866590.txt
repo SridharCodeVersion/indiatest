@@ -1,0 +1,510 @@
+BHARATKRYPTO
+1. ROLE AND OBJECTIVE
+
+You are acting as:
+
+• Senior FinTech System Architect
+• Blockchain Engineer
+• Android Engineer
+• Backend Architect
+• Crypto Exchange Security Expert
+• Payment Systems Engineer
+
+Your task is to design and generate a full startup-grade cryptocurrency exchange platform named:
+
+BharatKrypto
+
+The platform should function similar to Binance but designed for:
+
+• India
+• Global crypto markets
+• Integration with Digital e-Rupee (CBDC)
+
+Output must include:
+
+• Android web-app compatible for mobile
+• Backend microservices
+• Trading engines
+• Wallet system
+• Escrow transaction system
+• Compliance architecture
+• Transparent ledger system
+• Deployment architecture
+
+Result:
+
+A national-level startup ready crypto exchange platform built in India.
+
+IMPORTANT PROTOTYPE NOTE
+
+This version must be gamified.
+
+• No real money
+• No real banking
+• No real blockchain transactions
+
+The system should simulate trades and wallet balances.
+
+Transactions should appear real but are only virtual for demonstration.
+
+2. APP OVERVIEW
+
+Build a professional crypto trading platform with support for:
+
+Core Functions
+
+• Buy crypto
+• Sell crypto
+• Spot trading
+• Futures trading
+• P2P trading
+• Crypto conversion
+• Digital e-Rupee trading
+• Portfolio tracking
+• Global scaling
+
+3. DIGITAL E-RUPEE (CBDC) INTEGRATION
+
+Integrate support for Digital Rupee (e₹).
+
+The system must allow:
+
+e₹ Trading Features
+
+Crypto → e₹ conversion
+
+e₹ → Crypto purchase
+
+Crypto ↔ Crypto conversion
+
+INR ↔ e₹ wallet representation
+
+Example trading pairs:
+
+BTC / e₹
+ETH / e₹
+USDT / e₹
+SOL / e₹
+
+Example conversions:
+
+BTC → e₹
+ETH → BTC
+DOGE → USDT
+e₹ → BTC
+
+The digital rupee acts as a fiat-backed trading currency.
+
+4. ESCROW-BASED TRADING SYSTEM
+
+All peer-to-peer trades must use secure escrow system.
+
+Escrow Flow
+
+1 User selects trade partner
+2 Trade request created
+3 Crypto amount locked in escrow
+4 Buyer sends payment confirmation
+5 Seller verifies payment
+6 Escrow releases crypto to buyer
+
+Escrow entity holds funds until confirmation.
+
+5. ESCROW LEDGER SYSTEM
+
+Every trade must be recorded in a transparent ledger.
+
+Ledger must store:
+
+Transaction ID
+Buyer ID
+Seller ID
+Asset traded
+Amount
+Price
+Tax deducted
+Platform fee
+Timestamp
+Trade status
+
+Trade Status examples:
+
+Pending
+Escrow Locked
+Payment Sent
+Payment Verified
+Completed
+Cancelled
+
+6. TRANSPARENT TRANSACTION HISTORY
+
+Every user must see:
+
+• Complete transaction history
+• Escrow logs
+• Order history
+• Wallet changes
+• Trade confirmations
+
+The UI must clearly display:
+
+Asset
+Amount
+Price
+Tax
+Platform fee
+Net amount received
+
+7. TRADER COMMUNICATION SYSTEM
+
+Implement a secure communication channel between traders.
+
+Features:
+
+• Chat system between buyer and seller
+• Trade discussion before payment
+• File/image proof upload
+• Payment confirmation messages
+• Dispute discussion
+
+Optional system modules:
+
+• Moderation system
+• Admin dispute resolution
+
+8. TRADE VALIDATION SYSTEM
+
+Add a multi-layer verification system.
+
+Validation steps:
+
+1 Trade initiated
+2 Escrow locks crypto
+3 Buyer uploads payment proof
+4 Seller confirms payment
+5 Trade validated by system rules
+
+Optional validation:
+
+• automated fraud detection
+• trade reputation score
+
+9. REPUTATION AND TRUST SYSTEM
+
+Each user should have:
+
+Trade rating
+Completed trades count
+Success rate
+Trust score
+
+Example:
+
+Trader A
+
+Completed trades: 124
+Success rate: 98%
+Trust score: High
+
+10. WALLET SYSTEM
+
+Implement multiple wallets.
+
+Funding Wallet
+
+Used for
+
+• INR
+• Digital e-Rupee
+• deposits
+• withdrawals
+• P2P trading
+
+Spot Wallet
+
+Used for
+
+• crypto holdings
+• spot trading
+
+Futures Wallet
+
+Used for
+
+• leveraged trading
+
+11. CRYPTO INTERCONVERSION SYSTEM
+
+Allow instant conversion:
+
+Crypto → Crypto
+Crypto → e₹
+e₹ → Crypto
+
+Example conversions:
+
+BTC → ETH
+ETH → USDT
+SOL → BTC
+BTC → e₹
+
+Use simulated internal liquidity engine.
+
+12. TAX SYSTEM (INDIA)
+
+Every transaction must calculate tax automatically.
+
+Show clearly:
+
+Trade amount
+Profit
+Tax deducted
+
+Use Indian crypto rules:
+
+30% tax on profits
+1% TDS on trade value
+
+Example:
+
+Trade profit: ₹1000
+Tax: ₹300
+Net profit: ₹700
+
+Tax information must appear in:
+
+• trade confirmation
+• portfolio report
+• transaction history
+
+13. PLATFORM REVENUE SYSTEM
+
+BharatKrypto earns revenue from every trade.
+
+Revenue model:
+
+Trading fee: 0.1% – 0.3%
+
+Example:
+
+Trade value: ₹10,000
+Platform fee (0.2%): ₹20
+
+Revenue must be tracked in admin dashboard.
+
+Revenue sources:
+
+• trading fees
+• withdrawal fees
+• futures fees
+• listing fees (future)
+
+14. SUPPORTED CRYPTOCURRENCIES
+
+Initial supported coins:
+
+Bitcoin
+Ethereum
+BNB
+Solana
+XRP
+Dogecoin
+Tether
+
+15. UI DESIGN REQUIREMENTS
+
+UI must be:
+
+• elegant
+• minimal
+• fintech-grade
+
+Theme:
+
+Cryptographic dark theme
+
+Color inspiration:
+
+Saffron
+White
+Emerald Green
+Dark Navy background
+
+16. HOME SCREEN
+
+Display:
+
+Estimated portfolio value
+Add funds button
+Search
+Notifications
+QR scanner
+
+Watchlist:
+
+BTC
+ETH
+BNB
+SOL
+XRP
+DOGE
+
+Bottom Navigation:
+
+Markets
+Community
+Trade
+Discover
+Portfolio
+
+17. MARKET DATA SYSTEM
+
+Use WebSockets for:
+
+real time prices
+order book
+trade updates
+candlestick charts
+
+18. TRADING CHART
+
+Include professional chart system.
+
+Features:
+
+Candlestick chart
+Timeframes
+Volume indicators
+Technical indicators
+
+19. SECURITY SYSTEM
+
+Implement exchange-grade security.
+
+Required systems:
+
+Cold wallet simulation
+Hot wallet simulation
+Fraud detection
+Risk monitoring
+Withdrawal limits
+Suspicious trade detection
+
+20. COMPLIANCE FOR INDIA
+
+Ensure alignment with:
+
+Financial Intelligence Unit India
+AML rules
+KYC requirements
+Crypto taxation rules
+
+Future KYC modules:
+
+Aadhaar
+PAN
+Passport
+Face verification
+
+21. BACKEND ARCHITECTURE
+
+Use microservices architecture.
+
+Services:
+
+User service
+Wallet service
+Trading engine
+Escrow service
+Tax service
+Payment service
+Market data service
+Notification service
+Messaging service
+Compliance service
+
+22. DATABASE SYSTEM
+
+Use:
+
+PostgreSQL
+Redis
+Kafka
+
+Store:
+
+users
+orders
+trades
+escrow records
+wallet balances
+tax logs
+revenue logs
+
+23. ANDROID APP ARCHITECTURE
+
+Technology stack:
+
+Kotlin
+Jetpack Compose
+MVVM
+Retrofit API
+Room database
+WebSocket client
+
+24. ADMIN DASHBOARD
+
+Admin can:
+
+Approve KYC
+Monitor trades
+Manage escrow disputes
+Adjust trading fees
+View revenue analytics
+Block suspicious users
+
+25. DEPLOYMENT
+
+Use:
+
+Docker
+Kubernetes
+Cloud deployment
+Load balancers
+
+26. SCALABILITY
+
+System must support:
+
+Millions of users
+High frequency trades
+Real time market data
+
+27. OUTPUT REQUIREMENTS
+
+Generate complete system including:
+
+Android application
+Backend microservices
+Trading engine
+Escrow system
+Tax engine
+Database schema
+API endpoints
+Deployment architecture
+
+28. FINAL GOAL
+
+Produce a global-scale crypto exchange platform:
+
+BharatKrypto
+
+A crypto exchange designed in India that:
+
+• supports digital e-Rupee
+• enables crypto trading
+• uses escrow trading
+• shows transparent ledgers
+• calculates taxes
+• generates startup revenue
+• scales globally

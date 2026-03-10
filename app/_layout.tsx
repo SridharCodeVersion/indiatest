@@ -15,19 +15,23 @@ import { StatusBar } from "expo-status-bar";
 import { Platform, View, StyleSheet } from "react-native";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { queryClient } from "@/lib/query-client";
+import { AuthProvider } from "@/context/AuthContext";
 import { AppProvider } from "@/context/AppContext";
 
 SplashScreen.preventAutoHideAsync();
 
-function RootLayoutNav() {
+function RootStackNav() {
   return (
-    <Stack screenOptions={{ headerBackTitle: "Back", headerShown: false }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="coin/[id]" options={{ headerShown: false }} />
-      <Stack.Screen name="wallet" options={{ headerShown: false }} />
-      <Stack.Screen name="convert" options={{ headerShown: false }} />
-      <Stack.Screen name="p2p-trade/[id]" options={{ headerShown: false }} />
-    </Stack>
+    <AppProvider>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="coin/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="wallet" options={{ headerShown: false }} />
+        <Stack.Screen name="convert" options={{ headerShown: false }} />
+        <Stack.Screen name="p2p-trade/[id]" options={{ headerShown: false }} />
+      </Stack>
+    </AppProvider>
   );
 }
 
@@ -52,38 +56,24 @@ export default function RootLayout() {
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <AppProvider>
+        <AuthProvider>
           <GestureHandlerRootView style={[styles.root, isWeb && styles.rootWeb]}>
             <View style={[styles.inner, isWeb && styles.innerWeb]}>
               <KeyboardProvider>
                 <StatusBar style="light" />
-                <RootLayoutNav />
+                <RootStackNav />
               </KeyboardProvider>
             </View>
           </GestureHandlerRootView>
-        </AppProvider>
+        </AuthProvider>
       </QueryClientProvider>
     </ErrorBoundary>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: "#0A0E1A",
-  },
-  rootWeb: {
-    backgroundColor: "#050810",
-    alignItems: "center",
-  },
-  inner: {
-    flex: 1,
-    width: "100%",
-    backgroundColor: "#0A0E1A",
-  },
-  innerWeb: {
-    maxWidth: 480,
-    width: "100%",
-    flex: 1,
-  },
+  root: { flex: 1, backgroundColor: "#0A0E1A" },
+  rootWeb: { backgroundColor: "#050810", alignItems: "center" },
+  inner: { flex: 1, width: "100%", backgroundColor: "#0A0E1A" },
+  innerWeb: { maxWidth: 480, width: "100%", flex: 1 },
 });

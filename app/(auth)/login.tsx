@@ -1,0 +1,179 @@
+import React, { useState } from "react";
+import {
+  View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView,
+  Platform, ScrollView, ActivityIndicator,
+} from "react-native";
+import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { useAuth } from "@/context/AuthContext";
+import Colors from "@/constants/colors";
+
+export default function LoginScreen() {
+  const insets = useSafeAreaInsets();
+  const { login } = useAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPass, setShowPass] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const topInset = Platform.OS === "web" ? 67 : insets.top;
+
+  const handleLogin = async () => {
+    if (!email.trim() || !password) {
+      setError("Please enter email and password");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    const result = await login(email.trim(), password);
+    setLoading(false);
+    if (!result.success) {
+      setError(result.message);
+    } else {
+      router.replace("/(tabs)");
+    }
+  };
+
+  return (
+    <View style={[styles.root, { paddingTop: topInset }]}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <View style={styles.header}>
+            <View style={styles.logoWrap}>
+              <Text style={styles.logoIcon}>₿</Text>
+            </View>
+            <Text style={styles.appName}>BharatKrypto</Text>
+            <Text style={styles.tagline}>India's Crypto Exchange</Text>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.title}>Welcome Back</Text>
+            <Text style={styles.subtitle}>Sign in to your account</Text>
+
+            {!!error && (
+              <View style={styles.errorBox}>
+                <Ionicons name="alert-circle" size={16} color="#EF4444" />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            )}
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Email</Text>
+              <View style={styles.inputWrap}>
+                <Ionicons name="mail-outline" size={18} color="#6B7280" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="you@example.com"
+                  placeholderTextColor="#4B5563"
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="next"
+                />
+              </View>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Password</Text>
+              <View style={styles.inputWrap}>
+                <Ionicons name="lock-closed-outline" size={18} color="#6B7280" style={styles.inputIcon} />
+                <TextInput
+                  style={[styles.input, styles.inputFlex]}
+                  placeholder="••••••••"
+                  placeholderTextColor="#4B5563"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPass}
+                  returnKeyType="done"
+                  onSubmitEditing={handleLogin}
+                />
+                <Pressable onPress={() => setShowPass((v) => !v)} style={styles.eyeBtn}>
+                  <Ionicons name={showPass ? "eye-off-outline" : "eye-outline"} size={18} color="#6B7280" />
+                </Pressable>
+              </View>
+            </View>
+
+            <Pressable
+              style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed, loading && styles.disabled]}
+              onPress={handleLogin}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <Text style={styles.primaryBtnText}>Sign In</Text>
+              )}
+            </Pressable>
+          </View>
+
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Don't have an account?</Text>
+            <Pressable onPress={() => router.replace("/(auth)/register")}>
+              <Text style={styles.link}>Create Account</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: "#0A0E1A" },
+  flex: { flex: 1 },
+  scroll: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 40 },
+  header: { alignItems: "center", paddingTop: 48, paddingBottom: 32 },
+  logoWrap: {
+    width: 72, height: 72, borderRadius: 20, backgroundColor: "#FF9933",
+    alignItems: "center", justifyContent: "center", marginBottom: 12,
+  },
+  logoIcon: { fontSize: 36, color: "#fff", fontFamily: "Inter_700Bold" },
+  appName: { fontSize: 28, fontFamily: "Inter_700Bold", color: "#fff", marginBottom: 4 },
+  tagline: { fontSize: 14, fontFamily: "Inter_400Regular", color: "#6B7280" },
+  card: {
+    backgroundColor: "#131929", borderRadius: 20, padding: 24,
+    borderWidth: 1, borderColor: "#1F2937",
+  },
+  title: { fontSize: 22, fontFamily: "Inter_700Bold", color: "#fff", marginBottom: 4 },
+  subtitle: { fontSize: 14, fontFamily: "Inter_400Regular", color: "#6B7280", marginBottom: 20 },
+  errorBox: {
+    flexDirection: "row", alignItems: "center", gap: 8,
+    backgroundColor: "#EF44441A", borderRadius: 10, padding: 12,
+    borderWidth: 1, borderColor: "#EF444440", marginBottom: 16,
+  },
+  errorText: { flex: 1, fontSize: 13, fontFamily: "Inter_400Regular", color: "#EF4444" },
+  inputGroup: { marginBottom: 16 },
+  label: { fontSize: 13, fontFamily: "Inter_500Medium", color: "#D1D5DB", marginBottom: 8 },
+  inputWrap: {
+    flexDirection: "row", alignItems: "center",
+    backgroundColor: "#0A0E1A", borderRadius: 12,
+    borderWidth: 1, borderColor: "#1F2937", paddingHorizontal: 14,
+  },
+  inputIcon: { marginRight: 8 },
+  input: {
+    flex: 1, height: 48, fontSize: 15, fontFamily: "Inter_400Regular",
+    color: "#fff",
+  },
+  inputFlex: { flex: 1 },
+  eyeBtn: { padding: 4 },
+  primaryBtn: {
+    height: 52, borderRadius: 14, backgroundColor: "#FF9933",
+    alignItems: "center", justifyContent: "center", marginTop: 8,
+  },
+  pressed: { opacity: 0.85 },
+  disabled: { opacity: 0.6 },
+  primaryBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: "#fff" },
+  footer: {
+    flexDirection: "row", justifyContent: "center", alignItems: "center",
+    gap: 6, paddingTop: 24,
+  },
+  footerText: { fontSize: 14, fontFamily: "Inter_400Regular", color: "#6B7280" },
+  link: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: "#FF9933" },
+});

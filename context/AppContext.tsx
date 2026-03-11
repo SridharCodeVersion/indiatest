@@ -6,8 +6,7 @@ import React, {
   useCallback,
   useRef,
 } from "react";
-import { apiRequest } from "@/lib/query-client";
-import { useAuth } from "./AuthContext";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export interface CryptoPrice {
   id: string;
@@ -31,7 +30,14 @@ export interface Wallets {
 
 export interface Transaction {
   id: string;
-  type: "buy" | "sell" | "convert" | "p2p_buy" | "p2p_sell" | "deposit" | "withdraw";
+  type:
+    | "buy"
+    | "sell"
+    | "convert"
+    | "p2p_buy"
+    | "p2p_sell"
+    | "deposit"
+    | "withdraw";
   coinId: string;
   coinSymbol: string;
   amount: number;
@@ -68,15 +74,19 @@ export interface P2PTrade {
   traderRating: number;
   traderCompletedTrades: number;
   traderSuccessRate: number;
-  status: "open" | "pending" | "escrow_locked" | "payment_sent" | "payment_verified" | "completed" | "cancelled";
+  status:
+    | "open"
+    | "pending"
+    | "escrow_locked"
+    | "payment_sent"
+    | "payment_verified"
+    | "completed"
+    | "cancelled";
   paymentMethod: string;
   createdAt: Date;
   messages: TradeMessage[];
   escrowLocked: boolean;
   isMyTrade: boolean;
-  isCreator: boolean;
-  takerId: string | null;
-  takerName: string | null;
 }
 
 export interface UserProfile {
@@ -102,75 +112,281 @@ interface AppContextType {
     coinId: string,
     type: "buy" | "sell",
     amountInr: number
-  ) => Promise<{ success: boolean; message: string }>;
+  ) => { success: boolean; message: string; tx?: Transaction };
   convertCrypto: (
     fromCoinId: string,
     toCoinId: string,
     amount: number
-  ) => Promise<{ success: boolean; message: string }>;
+  ) => { success: boolean; message: string };
   createP2PTrade: (
     type: "buy" | "sell",
     coinId: string,
     amount: number,
     pricePerUnit: number,
     paymentMethod: string
-  ) => Promise<{ success: boolean; message: string }>;
-  acceptP2PTrade: (tradeId: string) => Promise<{ success: boolean; message: string }>;
-  sendPayment: (tradeId: string) => Promise<{ success: boolean; message: string }>;
-  confirmPayment: (tradeId: string) => Promise<{ success: boolean; message: string }>;
-  sendMessage: (tradeId: string, content: string) => Promise<void>;
-  cancelTrade: (tradeId: string) => Promise<{ success: boolean; message: string }>;
-  addFunds: (amount: number) => Promise<void>;
-  refreshWallet: () => Promise<void>;
-  refreshTransactions: () => Promise<void>;
-  refreshP2P: () => Promise<void>;
-  refreshTradeMessages: (tradeId: string) => Promise<void>;
+  ) => void;
+  acceptP2PTrade: (tradeId: string) => void;
+  sendPayment: (tradeId: string) => void;
+  confirmPayment: (tradeId: string) => void;
+  sendMessage: (tradeId: string, content: string) => void;
+  addFunds: (amount: number) => void;
   isLoading: boolean;
 }
 
 const INITIAL_PRICES: Record<string, CryptoPrice> = {
-  bitcoin: { id: "bitcoin", name: "Bitcoin", symbol: "BTC", price: 5820000, change24h: 2.34, volume24h: 125000000000, marketCap: 1130000000000, high24h: 5930000, low24h: 5720000, priceHistory: Array.from({ length: 24 }, (_, i) => 5700000 + i * 5000 + Math.random() * 50000), color: "#F7931A" },
-  ethereum: { id: "ethereum", name: "Ethereum", symbol: "ETH", price: 258000, change24h: 1.87, volume24h: 68000000000, marketCap: 311000000000, high24h: 263000, low24h: 253000, priceHistory: Array.from({ length: 24 }, (_, i) => 250000 + i * 333 + Math.random() * 3000), color: "#627EEA" },
-  bnb: { id: "bnb", name: "BNB", symbol: "BNB", price: 37500, change24h: -0.92, volume24h: 12000000000, marketCap: 56000000000, high24h: 38200, low24h: 37100, priceHistory: Array.from({ length: 24 }, () => 37000 + Math.random() * 1000), color: "#F3BA2F" },
-  solana: { id: "solana", name: "Solana", symbol: "SOL", price: 12800, change24h: 4.21, volume24h: 8000000000, marketCap: 61000000000, high24h: 13100, low24h: 12300, priceHistory: Array.from({ length: 24 }, (_, i) => 12000 + i * 33 + Math.random() * 300), color: "#9945FF" },
-  xrp: { id: "xrp", name: "XRP", symbol: "XRP", price: 48, change24h: -1.45, volume24h: 4500000000, marketCap: 27000000000, high24h: 50, low24h: 47, priceHistory: Array.from({ length: 24 }, () => 47 + Math.random() * 3), color: "#00AAE4" },
-  dogecoin: { id: "dogecoin", name: "Dogecoin", symbol: "DOGE", price: 13.5, change24h: 3.67, volume24h: 2500000000, marketCap: 20000000000, high24h: 14.2, low24h: 13.0, priceHistory: Array.from({ length: 24 }, () => 13 + Math.random() * 1.5), color: "#C2A633" },
-  tether: { id: "tether", name: "Tether", symbol: "USDT", price: 84, change24h: 0.02, volume24h: 98000000000, marketCap: 131000000000, high24h: 84.1, low24h: 83.9, priceHistory: Array.from({ length: 24 }, () => 84 + (Math.random() - 0.5) * 0.1), color: "#26A17B" },
-  erupee: { id: "erupee", name: "Digital e-Rupee", symbol: "e₹", price: 1, change24h: 0, volume24h: 50000000000, marketCap: 100000000000, high24h: 1, low24h: 1, priceHistory: Array.from({ length: 24 }, () => 1), color: "#FF9933" },
+  bitcoin: {
+    id: "bitcoin",
+    name: "Bitcoin",
+    symbol: "BTC",
+    price: 5820000,
+    change24h: 2.34,
+    volume24h: 125000000000,
+    marketCap: 1130000000000,
+    high24h: 5930000,
+    low24h: 5720000,
+    priceHistory: Array.from({ length: 24 }, (_, i) => 5700000 + i * 5000 + Math.random() * 50000),
+    color: "#F7931A",
+  },
+  ethereum: {
+    id: "ethereum",
+    name: "Ethereum",
+    symbol: "ETH",
+    price: 258000,
+    change24h: 1.87,
+    volume24h: 68000000000,
+    marketCap: 311000000000,
+    high24h: 263000,
+    low24h: 253000,
+    priceHistory: Array.from({ length: 24 }, (_, i) => 250000 + i * 333 + Math.random() * 3000),
+    color: "#627EEA",
+  },
+  bnb: {
+    id: "bnb",
+    name: "BNB",
+    symbol: "BNB",
+    price: 37500,
+    change24h: -0.92,
+    volume24h: 12000000000,
+    marketCap: 56000000000,
+    high24h: 38200,
+    low24h: 37100,
+    priceHistory: Array.from({ length: 24 }, (_, i) => 37000 + Math.random() * 1000),
+    color: "#F3BA2F",
+  },
+  solana: {
+    id: "solana",
+    name: "Solana",
+    symbol: "SOL",
+    price: 12800,
+    change24h: 4.21,
+    volume24h: 8000000000,
+    marketCap: 61000000000,
+    high24h: 13100,
+    low24h: 12300,
+    priceHistory: Array.from({ length: 24 }, (_, i) => 12000 + i * 33 + Math.random() * 300),
+    color: "#9945FF",
+  },
+  xrp: {
+    id: "xrp",
+    name: "XRP",
+    symbol: "XRP",
+    price: 48,
+    change24h: -1.45,
+    volume24h: 4500000000,
+    marketCap: 27000000000,
+    high24h: 50,
+    low24h: 47,
+    priceHistory: Array.from({ length: 24 }, (_, i) => 47 + Math.random() * 3),
+    color: "#00AAE4",
+  },
+  dogecoin: {
+    id: "dogecoin",
+    name: "Dogecoin",
+    symbol: "DOGE",
+    price: 13.5,
+    change24h: 3.67,
+    volume24h: 2500000000,
+    marketCap: 20000000000,
+    high24h: 14.2,
+    low24h: 13.0,
+    priceHistory: Array.from({ length: 24 }, (_, i) => 13 + Math.random() * 1.5),
+    color: "#C2A633",
+  },
+  tether: {
+    id: "tether",
+    name: "Tether",
+    symbol: "USDT",
+    price: 84,
+    change24h: 0.02,
+    volume24h: 98000000000,
+    marketCap: 131000000000,
+    high24h: 84.1,
+    low24h: 83.9,
+    priceHistory: Array.from({ length: 24 }, () => 84 + (Math.random() - 0.5) * 0.1),
+    color: "#26A17B",
+  },
+  erupee: {
+    id: "erupee",
+    name: "Digital e-Rupee",
+    symbol: "e₹",
+    price: 1,
+    change24h: 0,
+    volume24h: 50000000000,
+    marketCap: 100000000000,
+    high24h: 1,
+    low24h: 1,
+    priceHistory: Array.from({ length: 24 }, () => 1),
+    color: "#FF9933",
+  },
 };
 
-const DEFAULT_WALLETS: Wallets = {
-  funding: { inr: 0, erupee: 0 },
-  spot: {},
-  futures: { balance: 0, margin: 0 },
+const INITIAL_WALLETS: Wallets = {
+  funding: { inr: 100000, erupee: 5000 },
+  spot: {
+    bitcoin: 0.0035,
+    ethereum: 0.15,
+    bnb: 2.5,
+    solana: 8,
+    xrp: 500,
+    dogecoin: 1000,
+    tether: 500,
+    erupee: 0,
+  },
+  futures: { balance: 25000, margin: 0 },
 };
+
+const MOCK_TRADERS = [
+  { id: "t1", name: "Rahul Sharma", rating: 4.9, trades: 342, successRate: 99, paymentMethod: "UPI" },
+  { id: "t2", name: "Priya Patel", rating: 4.7, trades: 187, successRate: 97, paymentMethod: "IMPS" },
+  { id: "t3", name: "Arjun Singh", rating: 4.8, trades: 521, successRate: 98, paymentMethod: "UPI" },
+  { id: "t4", name: "Sneha Reddy", rating: 4.6, trades: 93, successRate: 95, paymentMethod: "NEFT" },
+  { id: "t5", name: "Vikram Nair", rating: 5.0, trades: 1024, successRate: 100, paymentMethod: "UPI" },
+];
+
+function generateId(): string {
+  return Date.now().toString() + Math.random().toString(36).substr(2, 9);
+}
+
+function generateTxId(): string {
+  return "BK" + Math.random().toString(36).substr(2, 12).toUpperCase();
+}
+
+const INITIAL_P2P_TRADES: P2PTrade[] = [
+  {
+    id: generateId(),
+    type: "sell",
+    coinId: "bitcoin",
+    coinSymbol: "BTC",
+    amount: 0.05,
+    pricePerUnit: 5850000,
+    totalValue: 292500,
+    traderId: "t1",
+    traderName: "Rahul Sharma",
+    traderRating: 4.9,
+    traderCompletedTrades: 342,
+    traderSuccessRate: 99,
+    status: "open",
+    paymentMethod: "UPI",
+    createdAt: new Date(Date.now() - 3600000),
+    messages: [],
+    escrowLocked: false,
+    isMyTrade: false,
+  },
+  {
+    id: generateId(),
+    type: "sell",
+    coinId: "ethereum",
+    coinSymbol: "ETH",
+    amount: 1.2,
+    pricePerUnit: 260000,
+    totalValue: 312000,
+    traderId: "t2",
+    traderName: "Priya Patel",
+    traderRating: 4.7,
+    traderCompletedTrades: 187,
+    traderSuccessRate: 97,
+    status: "open",
+    paymentMethod: "IMPS",
+    createdAt: new Date(Date.now() - 7200000),
+    messages: [],
+    escrowLocked: false,
+    isMyTrade: false,
+  },
+  {
+    id: generateId(),
+    type: "buy",
+    coinId: "solana",
+    coinSymbol: "SOL",
+    amount: 25,
+    pricePerUnit: 12900,
+    totalValue: 322500,
+    traderId: "t3",
+    traderName: "Arjun Singh",
+    traderRating: 4.8,
+    traderCompletedTrades: 521,
+    traderSuccessRate: 98,
+    status: "open",
+    paymentMethod: "UPI",
+    createdAt: new Date(Date.now() - 1800000),
+    messages: [],
+    escrowLocked: false,
+    isMyTrade: false,
+  },
+  {
+    id: generateId(),
+    type: "sell",
+    coinId: "xrp",
+    coinSymbol: "XRP",
+    amount: 5000,
+    pricePerUnit: 49,
+    totalValue: 245000,
+    traderId: "t5",
+    traderName: "Vikram Nair",
+    traderRating: 5.0,
+    traderCompletedTrades: 1024,
+    traderSuccessRate: 100,
+    status: "open",
+    paymentMethod: "UPI",
+    createdAt: new Date(Date.now() - 900000),
+    messages: [],
+    escrowLocked: false,
+    isMyTrade: false,
+  },
+];
 
 const AppContext = createContext<AppContextType | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
   const [prices, setPrices] = useState<Record<string, CryptoPrice>>(INITIAL_PRICES);
-  const [wallets, setWallets] = useState<Wallets>(DEFAULT_WALLETS);
+  const [wallets, setWallets] = useState<Wallets>(INITIAL_WALLETS);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [p2pTrades, setP2pTrades] = useState<P2PTrade[]>([]);
+  const [p2pTrades, setP2pTrades] = useState<P2PTrade[]>(INITIAL_P2P_TRADES);
   const [isLoading, setIsLoading] = useState(false);
   const pricesRef = useRef(prices);
+  const walletsRef = useRef(wallets);
+
+  const userProfile: UserProfile = {
+    id: "me",
+    name: "You",
+    email: "trader@bharatkrypto.in",
+    completedTrades: 24,
+    successRate: 96,
+    trustScore: "High",
+    rating: 4.7,
+    joinedAt: new Date(Date.now() - 86400000 * 90),
+  };
 
   useEffect(() => {
     pricesRef.current = prices;
   }, [prices]);
 
   useEffect(() => {
-    if (user) {
-      loadAllData();
-      const pollInterval = setInterval(refreshP2P, 5000);
-      return () => clearInterval(pollInterval);
-    } else {
-      setWallets(DEFAULT_WALLETS);
-      setTransactions([]);
-      setP2pTrades([]);
-    }
-  }, [user?.id]);
+    walletsRef.current = wallets;
+  }, [wallets]);
+
+  useEffect(() => {
+    loadData();
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -184,7 +400,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const history = [...coin.priceHistory.slice(-23), newPrice];
           const openPrice = history[0];
           const change24h = ((newPrice - openPrice) / openPrice) * 100;
-          updated[coinId] = { ...coin, price: newPrice, change24h: parseFloat(change24h.toFixed(2)), priceHistory: history };
+          updated[coinId] = {
+            ...coin,
+            price: newPrice,
+            change24h: parseFloat(change24h.toFixed(2)),
+            priceHistory: history,
+          };
         });
         return updated;
       });
@@ -192,63 +413,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, []);
 
-  const loadAllData = async () => {
-    setIsLoading(true);
+  const loadData = async () => {
     try {
-      await Promise.all([refreshWallet(), refreshTransactions(), refreshP2P()]);
-    } finally {
-      setIsLoading(false);
-    }
+      const [txData, p2pData, walletData] = await Promise.all([
+        AsyncStorage.getItem("bk_transactions"),
+        AsyncStorage.getItem("bk_p2p_my"),
+        AsyncStorage.getItem("bk_wallets"),
+      ]);
+      if (txData) {
+        const parsed = JSON.parse(txData).map((t: Transaction) => ({
+          ...t,
+          timestamp: new Date(t.timestamp),
+        }));
+        setTransactions(parsed);
+      }
+      if (walletData) {
+        setWallets(JSON.parse(walletData));
+      }
+    } catch {}
   };
 
-  const refreshWallet = useCallback(async () => {
+  const saveTransactions = async (txs: Transaction[]) => {
     try {
-      const res = await apiRequest("GET", "/api/wallet");
-      const data = await res.json();
-      setWallets(data);
+      await AsyncStorage.setItem("bk_transactions", JSON.stringify(txs));
     } catch {}
-  }, []);
+  };
 
-  const refreshTransactions = useCallback(async () => {
+  const saveWallets = async (w: Wallets) => {
     try {
-      const res = await apiRequest("GET", "/api/transactions");
-      const data = await res.json();
-      setTransactions(data.map((t: Transaction & { timestamp: string }) => ({ ...t, timestamp: new Date(t.timestamp) })));
+      await AsyncStorage.setItem("bk_wallets", JSON.stringify(w));
     } catch {}
-  }, []);
-
-  const refreshP2P = useCallback(async () => {
-    try {
-      const res = await apiRequest("GET", "/api/p2p");
-      const data = await res.json();
-      setP2pTrades(data.map((t: P2PTrade & { createdAt: string }) => ({ ...t, createdAt: new Date(t.createdAt), messages: [] })));
-    } catch {}
-  }, []);
-
-  const refreshTradeMessages = useCallback(async (tradeId: string) => {
-    try {
-      const res = await apiRequest("GET", `/api/p2p/${tradeId}`);
-      const data = await res.json();
-      setP2pTrades((prev) =>
-        prev.map((t) => t.id === tradeId ? {
-          ...t,
-          ...data,
-          createdAt: new Date(data.createdAt),
-          messages: data.messages.map((m: TradeMessage & { timestamp: string }) => ({ ...m, timestamp: new Date(m.timestamp) })),
-        } : t)
-      );
-    } catch {}
-  }, []);
-
-  const userProfile: UserProfile = {
-    id: String(user?.id ?? ""),
-    name: user?.username ?? "",
-    email: user?.email ?? "",
-    completedTrades: user?.completedTrades ?? 0,
-    successRate: user?.successRate ?? 100,
-    trustScore: (user?.trustScore ?? "New") as UserProfile["trustScore"],
-    rating: user?.rating ?? 5.0,
-    joinedAt: new Date(),
   };
 
   const totalPortfolioValue = React.useMemo(() => {
@@ -260,7 +454,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [wallets, prices]);
 
   const portfolioChange24h = React.useMemo(() => {
-    if (totalPortfolioValue === 0) return 0;
     const totalChange = Object.entries(wallets.spot).reduce((acc, [coinId, amount]) => {
       const coin = prices[coinId];
       if (!coin) return acc;
@@ -269,132 +462,340 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return (totalChange / totalPortfolioValue) * 100;
   }, [wallets, prices, totalPortfolioValue]);
 
-  const executeTrade = useCallback(async (coinId: string, type: "buy" | "sell", amountInr: number) => {
-    const coin = pricesRef.current[coinId];
-    if (!coin) return { success: false, message: "Coin not found" };
-    try {
-      const res = await apiRequest("POST", "/api/trade", {
-        coinId, type, amountInr, pricePerUnit: coin.price, coinSymbol: coin.symbol,
+  const executeTrade = useCallback(
+    (coinId: string, type: "buy" | "sell", amountInr: number): { success: boolean; message: string; tx?: Transaction } => {
+      const coin = pricesRef.current[coinId];
+      const currentWallets = walletsRef.current;
+      if (!coin) return { success: false, message: "Coin not found" };
+
+      const pricePerUnit = coin.price;
+      const coinAmount = amountInr / pricePerUnit;
+      const fee = amountInr * 0.002;
+      const tds = amountInr * 0.01;
+      const taxOnProfit = type === "sell" ? amountInr * 0.3 * 0.05 : 0;
+      const netAmount = type === "buy" ? coinAmount : amountInr - fee - tds - taxOnProfit;
+
+      if (type === "buy") {
+        const totalCost = amountInr + fee + tds;
+        if (currentWallets.funding.inr < totalCost) {
+          return { success: false, message: "Insufficient INR balance" };
+        }
+        const newWallets: Wallets = {
+          ...currentWallets,
+          funding: { ...currentWallets.funding, inr: currentWallets.funding.inr - totalCost },
+          spot: {
+            ...currentWallets.spot,
+            [coinId]: (currentWallets.spot[coinId] ?? 0) + coinAmount,
+          },
+        };
+        setWallets(newWallets);
+        saveWallets(newWallets);
+      } else {
+        if ((currentWallets.spot[coinId] ?? 0) < coinAmount) {
+          return { success: false, message: `Insufficient ${coin.symbol} balance` };
+        }
+        const newWallets: Wallets = {
+          ...currentWallets,
+          funding: {
+            ...currentWallets.funding,
+            inr: currentWallets.funding.inr + netAmount,
+          },
+          spot: {
+            ...currentWallets.spot,
+            [coinId]: (currentWallets.spot[coinId] ?? 0) - coinAmount,
+          },
+        };
+        setWallets(newWallets);
+        saveWallets(newWallets);
+      }
+
+      const tx: Transaction = {
+        id: generateId(),
+        type,
+        coinId,
+        coinSymbol: coin.symbol,
+        amount: coinAmount,
+        pricePerUnit,
+        totalValue: amountInr,
+        fee,
+        tds,
+        tax: taxOnProfit,
+        netAmount,
+        timestamp: new Date(),
+        status: "completed",
+        txId: generateTxId(),
+      };
+
+      setTransactions((prev) => {
+        const newTxs = [tx, ...prev];
+        saveTransactions(newTxs);
+        return newTxs;
       });
-      const data = await res.json();
-      await refreshWallet();
-      await refreshTransactions();
-      return { success: true, message: data.message };
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message.replace(/^\d+: /, "") : "Trade failed";
-      return { success: false, message: msg };
-    }
-  }, [refreshWallet, refreshTransactions]);
 
-  const convertCrypto = useCallback(async (fromCoinId: string, toCoinId: string, amount: number) => {
-    const fromCoin = pricesRef.current[fromCoinId];
-    const toCoin = pricesRef.current[toCoinId];
-    if (!fromCoin || !toCoin) return { success: false, message: "Invalid coins" };
-    try {
-      const res = await apiRequest("POST", "/api/convert", {
-        fromCoinId, toCoinId, amount,
-        fromPrice: fromCoin.price, toPrice: toCoin.price,
-        fromSymbol: fromCoin.symbol, toSymbol: toCoin.symbol,
+      return { success: true, message: `${type === "buy" ? "Purchased" : "Sold"} ${coinAmount.toFixed(6)} ${coin.symbol}`, tx };
+    },
+    []
+  );
+
+  const convertCrypto = useCallback(
+    (fromCoinId: string, toCoinId: string, amount: number): { success: boolean; message: string } => {
+      const fromCoin = pricesRef.current[fromCoinId];
+      const toCoin = pricesRef.current[toCoinId];
+      const currentWallets = walletsRef.current;
+      if (!fromCoin || !toCoin) return { success: false, message: "Invalid coins" };
+      if ((currentWallets.spot[fromCoinId] ?? 0) < amount) {
+        return { success: false, message: `Insufficient ${fromCoin.symbol} balance` };
+      }
+
+      const valueInInr = amount * fromCoin.price;
+      const fee = valueInInr * 0.001;
+      const toAmount = (valueInInr - fee) / toCoin.price;
+
+      const newWallets: Wallets = {
+        ...currentWallets,
+        spot: {
+          ...currentWallets.spot,
+          [fromCoinId]: (currentWallets.spot[fromCoinId] ?? 0) - amount,
+          [toCoinId]: (currentWallets.spot[toCoinId] ?? 0) + toAmount,
+        },
+      };
+      setWallets(newWallets);
+      saveWallets(newWallets);
+
+      const tx: Transaction = {
+        id: generateId(),
+        type: "convert",
+        coinId: toCoinId,
+        coinSymbol: toCoin.symbol,
+        amount: toAmount,
+        pricePerUnit: toCoin.price,
+        totalValue: valueInInr,
+        fee,
+        tds: 0,
+        tax: 0,
+        netAmount: toAmount,
+        timestamp: new Date(),
+        status: "completed",
+        txId: generateTxId(),
+      };
+      setTransactions((prev) => {
+        const newTxs = [tx, ...prev];
+        saveTransactions(newTxs);
+        return newTxs;
       });
-      const data = await res.json();
-      await refreshWallet();
-      await refreshTransactions();
-      return { success: true, message: data.message };
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message.replace(/^\d+: /, "") : "Conversion failed";
-      return { success: false, message: msg };
-    }
-  }, [refreshWallet, refreshTransactions]);
 
-  const createP2PTrade = useCallback(async (type: "buy" | "sell", coinId: string, amount: number, pricePerUnit: number, paymentMethod: string) => {
-    const coin = pricesRef.current[coinId];
-    if (!coin) return { success: false, message: "Coin not found" };
-    try {
-      await apiRequest("POST", "/api/p2p", {
-        type, coinId, coinSymbol: coin.symbol, amount, pricePerUnit, paymentMethod,
-      });
-      await refreshP2P();
-      return { success: true, message: "Trade listing created" };
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message.replace(/^\d+: /, "") : "Failed to create trade";
-      return { success: false, message: msg };
-    }
-  }, [refreshP2P]);
+      return { success: true, message: `Converted ${amount} ${fromCoin.symbol} to ${toAmount.toFixed(6)} ${toCoin.symbol}` };
+    },
+    []
+  );
 
-  const acceptP2PTrade = useCallback(async (tradeId: string) => {
-    try {
-      const res = await apiRequest("POST", `/api/p2p/${tradeId}/accept`);
-      const data = await res.json();
-      await refreshP2P();
-      await refreshWallet();
-      return { success: true, message: data.message };
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message.replace(/^\d+: /, "") : "Failed to accept trade";
-      return { success: false, message: msg };
-    }
-  }, [refreshP2P, refreshWallet]);
+  const createP2PTrade = useCallback(
+    (type: "buy" | "sell", coinId: string, amount: number, pricePerUnit: number, paymentMethod: string) => {
+      const coin = pricesRef.current[coinId];
+      if (!coin) return;
+      const newTrade: P2PTrade = {
+        id: generateId(),
+        type,
+        coinId,
+        coinSymbol: coin.symbol,
+        amount,
+        pricePerUnit,
+        totalValue: amount * pricePerUnit,
+        traderId: "me",
+        traderName: "You",
+        traderRating: userProfile.rating,
+        traderCompletedTrades: userProfile.completedTrades,
+        traderSuccessRate: userProfile.successRate,
+        status: "open",
+        paymentMethod,
+        createdAt: new Date(),
+        messages: [
+          {
+            id: generateId(),
+            senderId: "system",
+            senderName: "System",
+            content: `Trade created. ${type === "sell" ? "Crypto will be locked in escrow once a buyer accepts." : "Waiting for a seller to accept your offer."}`,
+            timestamp: new Date(),
+            type: "system",
+          },
+        ],
+        escrowLocked: false,
+        isMyTrade: true,
+      };
+      setP2pTrades((prev) => [newTrade, ...prev]);
+    },
+    [userProfile]
+  );
 
-  const sendPayment = useCallback(async (tradeId: string) => {
-    try {
-      await apiRequest("POST", `/api/p2p/${tradeId}/payment-sent`);
-      await refreshTradeMessages(tradeId);
-      return { success: true, message: "Payment marked as sent" };
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message.replace(/^\d+: /, "") : "Failed";
-      return { success: false, message: msg };
-    }
-  }, [refreshTradeMessages]);
+  const acceptP2PTrade = useCallback((tradeId: string) => {
+    setP2pTrades((prev) =>
+      prev.map((t) => {
+        if (t.id !== tradeId) return t;
+        return {
+          ...t,
+          status: "escrow_locked",
+          escrowLocked: true,
+          messages: [
+            ...t.messages,
+            {
+              id: generateId(),
+              senderId: "system",
+              senderName: "System",
+              content: `Escrow activated! ${t.amount} ${t.coinSymbol} is now locked. Please send payment of ₹${t.totalValue.toLocaleString("en-IN")} via ${t.paymentMethod}.`,
+              timestamp: new Date(),
+              type: "system",
+            },
+          ],
+        };
+      })
+    );
+  }, []);
 
-  const confirmPayment = useCallback(async (tradeId: string) => {
-    try {
-      const res = await apiRequest("POST", `/api/p2p/${tradeId}/confirm`);
-      const data = await res.json();
-      await refreshP2P();
-      await refreshWallet();
-      await refreshTransactions();
-      return { success: true, message: data.message };
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message.replace(/^\d+: /, "") : "Failed to confirm";
-      return { success: false, message: msg };
-    }
-  }, [refreshP2P, refreshWallet, refreshTransactions]);
+  const sendPayment = useCallback((tradeId: string) => {
+    setP2pTrades((prev) =>
+      prev.map((t) => {
+        if (t.id !== tradeId) return t;
+        return {
+          ...t,
+          status: "payment_sent",
+          messages: [
+            ...t.messages,
+            {
+              id: generateId(),
+              senderId: "me",
+              senderName: "You",
+              content: "Payment sent! Please verify and release the crypto.",
+              timestamp: new Date(),
+              type: "payment_proof",
+            },
+          ],
+        };
+      })
+    );
+  }, []);
 
-  const cancelTrade = useCallback(async (tradeId: string) => {
-    try {
-      const res = await apiRequest("POST", `/api/p2p/${tradeId}/cancel`);
-      const data = await res.json();
-      await refreshP2P();
-      await refreshWallet();
-      return { success: true, message: data.message };
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message.replace(/^\d+: /, "") : "Failed to cancel";
-      return { success: false, message: msg };
-    }
-  }, [refreshP2P, refreshWallet]);
+  const confirmPayment = useCallback((tradeId: string) => {
+    setP2pTrades((prev) =>
+      prev.map((t) => {
+        if (t.id !== tradeId) return t;
+        const fee = t.totalValue * 0.002;
+        const tds = t.totalValue * 0.01;
+        const tx: Transaction = {
+          id: generateId(),
+          type: "p2p_buy",
+          coinId: t.coinId,
+          coinSymbol: t.coinSymbol,
+          amount: t.amount,
+          pricePerUnit: t.pricePerUnit,
+          totalValue: t.totalValue,
+          fee,
+          tds,
+          tax: 0,
+          netAmount: t.amount,
+          timestamp: new Date(),
+          status: "completed",
+          txId: generateTxId(),
+        };
+        setTransactions((prev2) => [tx, ...prev2]);
+        setWallets((w) => ({
+          ...w,
+          spot: {
+            ...w.spot,
+            [t.coinId]: (w.spot[t.coinId] ?? 0) + t.amount,
+          },
+          funding: { ...w.funding, inr: Math.max(0, w.funding.inr - t.totalValue - fee - tds) },
+        }));
+        return {
+          ...t,
+          status: "completed",
+          messages: [
+            ...t.messages,
+            {
+              id: generateId(),
+              senderId: "system",
+              senderName: "System",
+              content: `Trade completed! ${t.amount} ${t.coinSymbol} has been released from escrow to your wallet.`,
+              timestamp: new Date(),
+              type: "system",
+            },
+          ],
+        };
+      })
+    );
+  }, []);
 
-  const sendMessage = useCallback(async (tradeId: string, content: string) => {
-    try {
-      await apiRequest("POST", `/api/p2p/${tradeId}/message`, { content });
-      await refreshTradeMessages(tradeId);
-    } catch {}
-  }, [refreshTradeMessages]);
+  const sendMessage = useCallback((tradeId: string, content: string) => {
+    setP2pTrades((prev) =>
+      prev.map((t) => {
+        if (t.id !== tradeId) return t;
+        return {
+          ...t,
+          messages: [
+            ...t.messages,
+            {
+              id: generateId(),
+              senderId: "me",
+              senderName: "You",
+              content,
+              timestamp: new Date(),
+              type: "text",
+            },
+          ],
+        };
+      })
+    );
+  }, []);
 
-  const addFunds = useCallback(async (amount: number) => {
-    try {
-      await apiRequest("POST", "/api/wallet/fund", { amount });
-      await refreshWallet();
-      await refreshTransactions();
-    } catch {}
-  }, [refreshWallet, refreshTransactions]);
+  const addFunds = useCallback((amount: number) => {
+    setWallets((prev) => {
+      const newW = {
+        ...prev,
+        funding: { ...prev.funding, inr: prev.funding.inr + amount },
+      };
+      saveWallets(newW);
+      return newW;
+    });
+    const tx: Transaction = {
+      id: generateId(),
+      type: "deposit",
+      coinId: "inr",
+      coinSymbol: "INR",
+      amount,
+      pricePerUnit: 1,
+      totalValue: amount,
+      fee: 0,
+      tds: 0,
+      tax: 0,
+      netAmount: amount,
+      timestamp: new Date(),
+      status: "completed",
+      txId: generateTxId(),
+    };
+    setTransactions((prev) => {
+      const newTxs = [tx, ...prev];
+      saveTransactions(newTxs);
+      return newTxs;
+    });
+  }, []);
 
   return (
     <AppContext.Provider
       value={{
-        prices, wallets, transactions, p2pTrades, userProfile,
-        totalPortfolioValue, portfolioChange24h,
-        executeTrade, convertCrypto, createP2PTrade, acceptP2PTrade,
-        sendPayment, confirmPayment, cancelTrade, sendMessage, addFunds,
-        refreshWallet, refreshTransactions, refreshP2P, refreshTradeMessages,
+        prices,
+        wallets,
+        transactions,
+        p2pTrades,
+        userProfile,
+        totalPortfolioValue,
+        portfolioChange24h,
+        executeTrade,
+        convertCrypto,
+        createP2PTrade,
+        acceptP2PTrade,
+        sendPayment,
+        confirmPayment,
+        sendMessage,
+        addFunds,
         isLoading,
       }}
     >
@@ -403,7 +804,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function useApp() {
+export function useApp(): AppContextType {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error("useApp must be used within AppProvider");
   return ctx;

@@ -69,18 +69,14 @@ export default function P2PScreen() {
     return true;
   });
 
-  const handleCreate = async () => {
+  const handleCreate = () => {
     const amt = parseFloat(amount);
     const prc = parseFloat(price || String(marketPrice));
     if (isNaN(amt) || amt <= 0) {
       Alert.alert("Invalid Amount", "Enter a valid amount.");
       return;
     }
-    const result = await createP2PTrade(createType, selectedCoin, amt, prc, paymentMethod);
-    if (!result.success) {
-      Alert.alert("Error", result.message);
-      return;
-    }
+    createP2PTrade(createType, selectedCoin, amt, prc, paymentMethod);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setShowCreate(false);
     Alert.alert("Trade Created!", "Your P2P trade is now live in the marketplace.");

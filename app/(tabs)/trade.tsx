@@ -65,19 +65,22 @@ export default function TradeScreen() {
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setExecuting(true);
-    const result = await executeTrade(selectedCoin, tradeType, amt);
-    setExecuting(false);
-    if (result.success) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert(
-        tradeType === "buy" ? "Order Filled!" : "Sold!",
-        `${result.message}\n\nPlatform Fee: ₹${fee.toFixed(2)}\nTDS (1%): ₹${tds.toFixed(2)}${tradeType === "sell" ? `\nProfit Tax (30%): ₹${tax.toFixed(2)}` : ""}`,
-        [{ text: "View Portfolio", onPress: () => router.push("/(tabs)/portfolio") }, { text: "Done" }]
-      );
-    } else {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Trade Failed", result.message);
-    }
+
+    setTimeout(() => {
+      const result = executeTrade(selectedCoin, tradeType, amt);
+      setExecuting(false);
+      if (result.success) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        Alert.alert(
+          tradeType === "buy" ? "Order Filled!" : "Sold!",
+          `${result.message}\n\nPlatform Fee: ₹${fee.toFixed(2)}\nTDS (1%): ₹${tds.toFixed(2)}${tradeType === "sell" ? `\nProfit Tax (30%): ₹${tax.toFixed(2)}` : ""}`,
+          [{ text: "View Portfolio", onPress: () => router.push("/(tabs)/portfolio") }, { text: "Done" }]
+        );
+      } else {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        Alert.alert("Trade Failed", result.message);
+      }
+    }, 800);
   };
 
   return (

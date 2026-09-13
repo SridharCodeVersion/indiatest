@@ -7,6 +7,7 @@ import React, {
   useRef,
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useAuth } from "@/context/AuthContext";
 
 export interface CryptoPrice {
   id: string;
@@ -357,6 +358,7 @@ const INITIAL_P2P_TRADES: P2PTrade[] = [
 const AppContext = createContext<AppContextType | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
   const [prices, setPrices] = useState<Record<string, CryptoPrice>>(INITIAL_PRICES);
   const [wallets, setWallets] = useState<Wallets>(INITIAL_WALLETS);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -366,14 +368,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const walletsRef = useRef(wallets);
 
   const userProfile: UserProfile = {
-    id: "me",
-    name: "You",
-    email: "trader@bharatkrypto.in",
+    id: user?.id ?? "me",
+    name: user?.username ?? "You",
+    email: user?.contact ?? "trader@bharatkrypto.in",
     completedTrades: 24,
     successRate: 96,
     trustScore: "High",
     rating: 4.7,
-    joinedAt: new Date(Date.now() - 86400000 * 90),
+    joinedAt: user?.createdAt ?? new Date(Date.now() - 86400000 * 90),
   };
 
   useEffect(() => {
@@ -385,8 +387,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [wallets]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    setWallets(INITIAL_WALLETS);
+    setTransactions([]);
+    setP2pTrades(INITIAL_P2P_TRADES);
+    if (user) {
+      loadData();
+    }
+  }, [user]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -413,12 +420,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, []);
 
+  const getTxKey = () => (user ? `bk_transactions_${user.id}` : "bk_transactions");
+  const getWalletKey = () => (user ? `bk_wallets_${user.id}` : "bk_wallets");
+
   const loadData = async () => {
+    if (!user) return;
     try {
       const [txData, p2pData, walletData] = await Promise.all([
-        AsyncStorage.getItem("bk_transactions"),
-        AsyncStorage.getItem("bk_p2p_my"),
-        AsyncStorage.getItem("bk_wallets"),
+        AsyncStorage.getItem(getTxKey()),
+        AsyncStorage.getItem("bk_p2p_trades"),
+        AsyncStorage.getItem(getWalletKey()),
       ]);
       if (txData) {
         const parsed = JSON.parse(txData).map((t: Transaction) => ({
@@ -430,18 +441,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (walletData) {
         setWallets(JSON.parse(walletData));
       }
-    } catch {}
+      if (p2pData) {
+        const parsed: P2PTrade[] = JSON.parse(p2pData).map((t: any) => ({
+          ...t,
+          createdAt: new Date(t.createdAt),
+          messages: (t.messages ?? []).map((m: any) => ({
+            ...m,
+            timestamp: new Date(m.timestamp),
+          })),
+          isMyTrade: user ? t.traderId === user.id : !!t.isMyTrade,
+        }));
+        setP2pTrades(parsed);
+      } else {
+        setP2pTrades((prev) =>
+          prev.map((t) => ({
+            ...t,
+            isMyTrade: user ? t.traderId === user.id : t.isMyTrade,
+          })),
+        );
+      }
+    } catch {
+      // ignore
+    }
   };
 
   const saveTransactions = async (txs: Transaction[]) => {
     try {
-      await AsyncStorage.setItem("bk_transactions", JSON.stringify(txs));
+      await AsyncStorage.setItem(getTxKey(), JSON.stringify(txs));
     } catch {}
   };
 
   const saveWallets = async (w: Wallets) => {
     try {
-      await AsyncStorage.setItem("bk_wallets", JSON.stringify(w));
+      await AsyncStorage.setItem(getWalletKey(), JSON.stringify(w));
+    } catch {}
+  };
+
+  const saveP2pTrades = async (trades: P2PTrade[]) => {
+    try {
+      await AsyncStorage.setItem("bk_p2p_trades", JSON.stringify(trades));
     } catch {}
   };
 
@@ -592,7 +630,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const createP2PTrade = useCallback(
     (type: "buy" | "sell", coinId: string, amount: number, pricePerUnit: number, paymentMethod: string) => {
       const coin = pricesRef.current[coinId];
-      if (!coin) return;
+      if (!coin || !user) return;
       const newTrade: P2PTrade = {
         id: generateId(),
         type,
@@ -601,8 +639,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         amount,
         pricePerUnit,
         totalValue: amount * pricePerUnit,
-        traderId: "me",
-        traderName: "You",
+        traderId: user.id,
+        traderName: user.username,
         traderRating: userProfile.rating,
         traderCompletedTrades: userProfile.completedTrades,
         traderSuccessRate: userProfile.successRate,
@@ -622,18 +660,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         escrowLocked: false,
         isMyTrade: true,
       };
-      setP2pTrades((prev) => [newTrade, ...prev]);
+      setP2pTrades((prev) => {
+        const updated = [newTrade, ...prev];
+        saveP2pTrades(updated);
+        return updated;
+      });
     },
-    [userProfile]
+    [user],
   );
 
   const acceptP2PTrade = useCallback((tradeId: string) => {
-    setP2pTrades((prev) =>
-      prev.map((t) => {
+    setP2pTrades((prev) => {
+      const updated = prev.map((t) => {
         if (t.id !== tradeId) return t;
         return {
           ...t,
-          status: "escrow_locked",
+          status: "escrow_locked" as const,
           escrowLocked: true,
           messages: [
             ...t.messages,
@@ -643,21 +685,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               senderName: "System",
               content: `Escrow activated! ${t.amount} ${t.coinSymbol} is now locked. Please send payment of ₹${t.totalValue.toLocaleString("en-IN")} via ${t.paymentMethod}.`,
               timestamp: new Date(),
-              type: "system",
+              type: "system" as const,
             },
           ],
         };
-      })
-    );
+      });
+      saveP2pTrades(updated);
+      return updated;
+    });
   }, []);
 
   const sendPayment = useCallback((tradeId: string) => {
-    setP2pTrades((prev) =>
-      prev.map((t) => {
+    setP2pTrades((prev) => {
+      const updated = prev.map((t) => {
         if (t.id !== tradeId) return t;
         return {
           ...t,
-          status: "payment_sent",
+          status: "payment_sent" as const,
           messages: [
             ...t.messages,
             {
@@ -666,17 +710,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               senderName: "You",
               content: "Payment sent! Please verify and release the crypto.",
               timestamp: new Date(),
-              type: "payment_proof",
+              type: "payment_proof" as const,
             },
           ],
         };
-      })
-    );
+      });
+      saveP2pTrades(updated);
+      return updated;
+    });
   }, []);
 
   const confirmPayment = useCallback((tradeId: string) => {
-    setP2pTrades((prev) =>
-      prev.map((t) => {
+    setP2pTrades((prev) => {
+      const updated = prev.map((t) => {
         if (t.id !== tradeId) return t;
         const fee = t.totalValue * 0.002;
         const tds = t.totalValue * 0.01;
@@ -693,21 +739,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           tax: 0,
           netAmount: t.amount,
           timestamp: new Date(),
-          status: "completed",
+          status: "completed" as const,
           txId: generateTxId(),
         };
-        setTransactions((prev2) => [tx, ...prev2]);
-        setWallets((w) => ({
-          ...w,
-          spot: {
-            ...w.spot,
-            [t.coinId]: (w.spot[t.coinId] ?? 0) + t.amount,
-          },
-          funding: { ...w.funding, inr: Math.max(0, w.funding.inr - t.totalValue - fee - tds) },
-        }));
+        setTransactions((prev2) => {
+          const newTxs = [tx, ...prev2];
+          saveTransactions(newTxs);
+          return newTxs;
+        });
+        setWallets((w) => {
+          const newW = {
+            ...w,
+            spot: {
+              ...w.spot,
+              [t.coinId]: (w.spot[t.coinId] ?? 0) + t.amount,
+            },
+            funding: {
+              ...w.funding,
+              inr: Math.max(0, w.funding.inr - t.totalValue - fee - tds),
+            },
+          };
+          saveWallets(newW);
+          return newW;
+        });
         return {
           ...t,
-          status: "completed",
+          status: "completed" as const,
           messages: [
             ...t.messages,
             {
@@ -716,17 +773,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               senderName: "System",
               content: `Trade completed! ${t.amount} ${t.coinSymbol} has been released from escrow to your wallet.`,
               timestamp: new Date(),
-              type: "system",
+              type: "system" as const,
             },
           ],
         };
-      })
-    );
+      });
+      saveP2pTrades(updated);
+      return updated;
+    });
   }, []);
 
   const sendMessage = useCallback((tradeId: string, content: string) => {
-    setP2pTrades((prev) =>
-      prev.map((t) => {
+    setP2pTrades((prev) => {
+      const updated = prev.map((t) => {
         if (t.id !== tradeId) return t;
         return {
           ...t,
@@ -738,12 +797,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               senderName: "You",
               content,
               timestamp: new Date(),
-              type: "text",
+              type: "text" as const,
             },
           ],
         };
-      })
-    );
+      });
+      saveP2pTrades(updated);
+      return updated;
+    });
   }, []);
 
   const addFunds = useCallback((amount: number) => {
@@ -768,7 +829,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       tax: 0,
       netAmount: amount,
       timestamp: new Date(),
-      status: "completed",
+      status: "completed" as const,
       txId: generateTxId(),
     };
     setTransactions((prev) => {

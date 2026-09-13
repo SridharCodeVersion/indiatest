@@ -6,12 +6,14 @@ import {
   ScrollView,
   TouchableOpacity,
   Platform,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useApp } from "@/context/AppContext";
+import { useAuth } from "@/context/AuthContext";
 import Colors from "@/constants/colors";
 
 const C = Colors.dark;
@@ -35,7 +37,26 @@ type TabType = "holdings" | "history" | "tax";
 export default function PortfolioScreen() {
   const insets = useSafeAreaInsets();
   const { wallets, prices, transactions, totalPortfolioValue, portfolioChange24h, userProfile } = useApp();
+  const { logout } = useAuth();
   const [tab, setTab] = useState<TabType>("holdings");
+
+  const handleLogout = () => {
+    Alert.alert(
+      "Log Out",
+      "Are you sure you want to log out of Bharat Krypto?",
+      [
+        { text: "Cancel", style: "cancel" },
+        { 
+          text: "Log Out", 
+          style: "destructive",
+          onPress: async () => {
+            await logout();
+            router.replace("/auth/login");
+          }
+        },
+      ]
+    );
+  };
 
   const topInset = Platform.OS === "web" ? 67 : insets.top;
   const isPositive = portfolioChange24h >= 0;
@@ -84,12 +105,20 @@ export default function PortfolioScreen() {
     <View style={[styles.container, { paddingTop: topInset }]}>
       <View style={styles.header}>
         <Text style={styles.title}>Portfolio</Text>
-        <TouchableOpacity
-          style={styles.walletBtn}
-          onPress={() => router.push("/wallet")}
-        >
-          <Ionicons name="wallet-outline" size={20} color={C.saffron} />
-        </TouchableOpacity>
+        <View style={styles.headerBtns}>
+          <TouchableOpacity
+            style={styles.headerBtn}
+            onPress={() => router.push("/wallet")}
+          >
+            <Ionicons name="wallet-outline" size={20} color={C.saffron} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.headerBtn}
+            onPress={handleLogout}
+          >
+            <Ionicons name="log-out-outline" size={20} color={C.red} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
@@ -333,6 +362,20 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
+  },
+  headerBtns: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  headerBtn: {
+    width: 40,
+    height: 40,
+    backgroundColor: C.card,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#1F2937",
   },
   summaryCard: {
     borderRadius: 20,
